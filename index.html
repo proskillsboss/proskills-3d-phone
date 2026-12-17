@@ -181,7 +181,7 @@ h1{font-size:38px;line-height:.98;margin:18px 0 12px;letter-spacing:-1.6px}.hero
         <div class="dialog-head"><h2>Настройки</h2><button value="cancel" class="icon-btn">×</button></div>
         <label>KIRI API key</label>
         <input id="apiKeyInput" type="password" autocomplete="off" placeholder="kiri-..." />
-        <label class="check-row"><input id="rememberKey" type="checkbox" /> <span>Запомнить ключ на этом iPhone</span></label>
+        <label class="check-row"><input id="rememberKey" type="checkbox" checked /> <span>Запомнить ключ на этом iPhone</span></label>
         <label>Качество фото</label>
         <select id="qualitySelect">
           <option value="balanced">Баланс — 2048 px / 72 кадра</option>
@@ -190,7 +190,7 @@ h1{font-size:38px;line-height:.98;margin:18px 0 12px;letter-spacing:-1.6px}.hero
         </select>
         <label>API URL (обычно не менять)</label>
         <input id="apiBaseInput" type="url" value="https://api.kiriengine.app/api" />
-        <button id="saveSettingsBtn" value="default" class="primary full">СОХРАНИТЬ</button>
+        <button id="saveSettingsBtn" type="button" class="primary full">СОХРАНИТЬ</button><div id="settingsStatus" style="min-height:22px;margin-top:10px;text-align:center;font-size:13px;font-weight:800;color:var(--green)"></div>
         <a class="docs-link" href="https://docs.kiriengine.app/authentication/creating-api-keys/" target="_blank" rel="noopener">Где получить KIRI API key</a>
       </form>
     </dialog>
@@ -251,28 +251,65 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show'
 function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 
+function safeStoreGet(key){
+  try{return localStorage.getItem(key);}catch{return null;}
+}
+function safeStoreSet(key,value){
+  try{localStorage.setItem(key,value);return true;}catch{return false;}
+}
+function safeStoreRemove(key){
+  try{localStorage.removeItem(key);}catch{}
+}
 function loadSettings(){
-  state.quality=localStorage.getItem('ps3d_quality')||'balanced';
-  state.apiBase=localStorage.getItem('ps3d_apiBase')||'https://api.kiriengine.app/api';
-  const remembered=localStorage.getItem('ps3d_apiKey');
+  state.quality=safeStoreGet('ps3d_quality')||'balanced';
+  state.apiBase=safeStoreGet('ps3d_apiBase')||'https://api.kiriengine.app/api';
+  const remembered=safeStoreGet('ps3d_apiKey');
   if(remembered) state.apiKey=remembered;
   $('#qualitySelect').value=state.quality;
   $('#apiBaseInput').value=state.apiBase;
   $('#apiKeyInput').value=state.apiKey;
-  $('#rememberKey').checked=!!remembered;
+  $('#rememberKey').checked=remembered ? true : true;
   applyQuality();
 }
 function applyQuality(){
   const map={economy:[20,20,20],balanced:[24,24,24],detail:[30,30,30]};
   state.passTargets=map[state.quality]||map.balanced;
 }
+function setSettingsStatus(message,ok=true){
+  const el=$('#settingsStatus');
+  if(!el)return;
+  el.textContent=message;
+  el.style.color=ok?'var(--green)':'var(--danger)';
+}
 function saveSettings(){
   const key=$('#apiKeyInput').value.trim();
-  if(key && !key.startsWith('kiri-')){toast('API key обычно начинается с kiri-');return false;}
-  state.apiKey=key; state.quality=$('#qualitySelect').value; state.apiBase=$('#apiBaseInput').value.replace(/\/$/,'');
-  localStorage.setItem('ps3d_quality',state.quality);localStorage.setItem('ps3d_apiBase',state.apiBase);
-  if($('#rememberKey').checked && key)localStorage.setItem('ps3d_apiKey',key); else localStorage.removeItem('ps3d_apiKey');
-  applyQuality();toast('Настройки сохранены');return true;
+  if(!key){
+    setSettingsStatus('Вставь полный API‑ключ KIRI',false);
+    return false;
+  }
+  if(key.includes('*')){
+    setSettingsStatus('Нужен полный ключ, не скрытый вариант со звёздочками',false);
+    return false;
+  }
+  state.apiKey=key;
+  state.quality=$('#qualitySelect').value;
+  state.apiBase=$('#apiBaseInput').value.trim().replace(/\/$/,'')||'https://api.kiriengine.app/api';
+
+  const qOk=safeStoreSet('ps3d_quality',state.quality);
+  const bOk=safeStoreSet('ps3d_apiBase',state.apiBase);
+  let kOk=true;
+  if($('#rememberKey').checked) kOk=safeStoreSet('ps3d_apiKey',key);
+  else safeStoreRemove('ps3d_apiKey');
+
+  applyQuality();
+  if(!qOk||!bOk||!kOk){
+    setSettingsStatus('Ключ принят, но браузер запретил постоянное хранение. В этой вкладке он работает.',false);
+  }else{
+    setSettingsStatus('✓ Ключ сохранён на этом iPhone',true);
+  }
+  $('#apiState').textContent='ключ сохранён';
+  $('#apiState').style.color='var(--green)';
+  return true;
 }
 function requireApiKey(){if(!state.apiKey){$('#settingsDialog').showModal();toast('Сначала введи KIRI API key');return false;}return true;}
 
@@ -434,7 +471,7 @@ function scaleSTL(){
 async function handleSTL(file){try{const buf=await file.arrayBuffer();state.stlData=parseSTL(buf);const b=bounds(state.stlData);$('#dimsText').textContent=`Текущий STL: X ${b.size[0].toFixed(3)} · Y ${b.size[1].toFixed(3)} · Z ${b.size[2].toFixed(3)} (единицы модели)`;$('#stlInfo').classList.remove('hidden');}catch(e){toast(e.message);}}
 
 function bind(){
-  $('#settingsBtn').onclick=()=>$('#settingsDialog').showModal();$('#saveSettingsBtn').onclick=e=>{e.preventDefault();if(saveSettings())$('#settingsDialog').close();};
+  $('#settingsBtn').onclick=()=>{setSettingsStatus('');$('#settingsDialog').showModal();};$('#saveSettingsBtn').onclick=e=>{e.preventDefault();if(saveSettings()){setTimeout(()=>{if($('#settingsDialog').open)$('#settingsDialog').close();toast('Настройки сохранены');},650);}};
   $('#testApiBtn').onclick=testApi;$('#newScanBtn').onclick=startNewScan;$('#resumeBtn').onclick=resumeScan;$$('.mode-card').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
   $('#closeCaptureBtn').onclick=()=>{stopCamera();showView('homeView')};$('#manualShotBtn').onclick=()=>captureShot();$('#autoBtn').onclick=()=>{state.auto=!state.auto;$('#autoBtn').textContent='AUTO: '+(state.auto?'ВКЛ':'ВЫКЛ')};$('#nextPassBtn').onclick=nextPass;
   $('#backToCaptureBtn').onclick=async()=>openCamera();$('#addMoreBtn').onclick=async()=>{state.pass=Math.min(2,state.pass);await openCamera()};$('#uploadBtn').onclick=uploadScan;
