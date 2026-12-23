@@ -40,7 +40,15 @@ h1{font-size:38px;line-height:.98;margin:18px 0 12px;letter-spacing:-1.6px}.hero
 #settingsDialog{border:0;padding:0;background:transparent;color:white;width:min(94vw,560px)}#settingsDialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}.settings-sheet{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px}.dialog-head{display:flex;justify-content:space-between;align-items:center}.dialog-head h2{margin:0}.settings-sheet>label{display:block;color:var(--muted);font-size:12px;margin:14px 0 6px}.check-row{display:flex!important;gap:8px;align-items:center}.check-row input{width:auto}.docs-link{display:block;text-align:center;color:var(--green);margin-top:15px;font-size:13px}.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(120px);background:#222a24;color:white;padding:11px 15px;border-radius:99px;z-index:100;transition:.3s;max-width:88vw;text-align:center;font-size:13px}.toast.show{transform:translateX(-50%) translateY(0)}
 @media (max-width:390px){h1{font-size:34px}.mode-grid{gap:6px}.mode-card{padding:12px 8px}.thumb-grid{grid-template-columns:repeat(3,1fr)}}
 
-  </style>
+  .ai-photo-box{border:1px dashed #465047;border-radius:18px;padding:18px;text-align:center;margin:14px 0;background:#0d100e}
+.ai-photo-box input{display:none}.ai-photo-box strong{display:block;color:var(--green);font-size:16px;margin-bottom:5px}
+.ai-photo-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}.ai-photo-grid .shot{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#111}
+.ai-photo-grid img{width:100%;height:100%;object-fit:cover}.ai-photo-grid .tag{position:absolute;left:6px;bottom:6px;background:#000b;color:#fff;padding:4px 7px;border-radius:8px;font-size:10px;font-weight:800}
+.ai-photo-grid .remove{position:absolute;right:5px;top:5px;width:28px;height:28px;border:0;border-radius:50%;background:#000c;color:#fff;font-size:16px}
+.ai-note{font-size:12px;line-height:1.45;color:var(--muted);margin:10px 0}.ai-warning{color:#ffcf5a;font-size:12px;line-height:1.45}
+.ai-preview{width:100%;max-height:300px;object-fit:contain;background:#0a0a0a;border-radius:16px;margin:10px 0}.download-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.download-grid a{text-decoration:none}.photo3d-badge{display:inline-block;background:rgba(95,255,124,.12);color:var(--green);border:1px solid rgba(95,255,124,.25);border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800}
+</style>
 </head>
 <body>
   <main id="app">
@@ -76,6 +84,11 @@ h1{font-size:38px;line-height:.98;margin:18px 0 12px;letter-spacing:-1.6px}.hero
           <span>1080p видео</span>
           <small>Быстрый черновой скан</small>
         </button>
+        <button class="mode-card" data-mode="ai3d">
+          <strong>ФОТО → 3D</strong>
+          <span>1–4 фото</span>
+          <small>ИИ-модель из фотографии</small>
+        </button>
       </div>
 
       <div id="resumeCard" class="card hidden">
@@ -90,6 +103,70 @@ h1{font-size:38px;line-height:.98;margin:18px 0 12px;letter-spacing:-1.6px}.hero
         <div class="status-row"><span>API</span><strong id="apiState">не проверен</strong></div>
         <button id="testApiBtn" class="secondary full">ПРОВЕРИТЬ KIRI API</button>
       </div>
+    </section>
+
+    <section id="aiPhotoView" class="view">
+      <div class="page-title">
+        <button id="aiBackBtn" class="icon-btn">‹</button>
+        <div><h2>Фото → 3D</h2><p>Быстрый AI-проект по фотографии</p></div>
+      </div>
+      <div class="card">
+        <span class="photo3d-badge">1 фото = AI-реконструкция</span>
+        <h3 style="margin-bottom:6px">Добавь фотографию объекта</h3>
+        <p class="ai-note">Лучше: объект целиком, равномерный свет, спокойный фон. Для большей точности добавь 2–4 фото одного объекта с разных сторон.</p>
+        <label class="ai-photo-box">
+          <input id="aiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple />
+          <strong>ВЫБРАТЬ ИЛИ СНЯТЬ ФОТО</strong>
+          <span>До 4 фотографий</span>
+        </label>
+        <div id="aiPhotoGrid" class="ai-photo-grid"></div>
+        <div id="aiPhotoHint" class="ai-warning">Из одного фото скрытая сторона объекта восстанавливается ИИ. Для точной копии используй несколько ракурсов или обычный режим 60–90 фото.</div>
+        <button id="aiGenerateBtn" class="primary full" disabled>СОЗДАТЬ 3D-ПРОЕКТ</button>
+      </div>
+    </section>
+
+    <section id="aiProcessingView" class="view">
+      <div class="processing-card">
+        <div class="spinner"></div>
+        <h2 id="aiProcessingTitle">Готовим фотографии</h2>
+        <p id="aiProcessingText">Оптимизируем изображения для 3D-реконструкции.</p>
+        <div class="progress"><div id="aiProgressBar"></div></div>
+        <div id="aiProcessingPercent" class="percent">0%</div>
+        <button id="aiCancelBtn" class="secondary full">ОТМЕНИТЬ ПРОВЕРКУ</button>
+      </div>
+    </section>
+
+    <section id="aiResultView" class="view">
+      <div class="result-hero">
+        <div class="success-mark">✓</div>
+        <h2>Фото преобразовано в 3D</h2>
+        <p id="aiResultInfo"></p>
+      </div>
+      <div class="card">
+        <img id="aiThumbnail" class="ai-preview hidden" alt="3D preview" />
+        <div class="download-grid">
+          <a id="aiGlbLink" class="secondary full hidden" target="_blank" rel="noopener">GLB</a>
+          <a id="aiStlLink" class="primary full hidden" target="_blank" rel="noopener">STL</a>
+          <a id="aiObjLink" class="secondary full hidden" target="_blank" rel="noopener">OBJ</a>
+          <a id="aiUsdzLink" class="secondary full hidden" target="_blank" rel="noopener">USDZ</a>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Подготовить STL к печати</h3>
+        <p class="ai-note">ИИ не знает реальный физический размер по одному фото. Укажи один известный размер детали — программа пересчитает STL в миллиметры.</p>
+        <button id="aiLoadStlBtn" class="secondary full">ЗАГРУЗИТЬ STL В КАЛИБРАТОР</button>
+        <div id="aiStlCalibrator" class="hidden">
+          <div class="dims" id="aiDimsText"></div>
+          <div class="inline-fields">
+            <select id="aiScaleAxis"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
+            <input id="aiRealSizeMm" type="number" min="0.1" step="0.01" placeholder="например 82.40" />
+            <span>мм</span>
+          </div>
+          <button id="aiScaleStlBtn" class="primary full">СОЗДАТЬ ТОЧНЫЙ STL В ММ</button>
+          <button id="aiDownloadScaledBtn" class="secondary full hidden">СКАЧАТЬ model_print_mm.stl</button>
+        </div>
+      </div>
+      <button id="aiNewBtn" class="secondary full">НОВЫЙ ПРОЕКТ</button>
     </section>
 
     <section id="captureView" class="view capture-view">
@@ -179,8 +256,10 @@ h1{font-size:38px;line-height:.98;margin:18px 0 12px;letter-spacing:-1.6px}.hero
     <dialog id="settingsDialog">
       <form method="dialog" class="settings-sheet">
         <div class="dialog-head"><h2>Настройки</h2><button value="cancel" class="icon-btn">×</button></div>
-        <label>KIRI API key</label>
+        <label>KIRI API key — для сканирования 60–90 фото</label>
         <input id="apiKeyInput" type="password" autocomplete="off" placeholder="kiri-..." />
+        <label>Meshy API key — для режима «Фото → 3D»</label>
+        <input id="meshyKeyInput" type="password" autocomplete="off" placeholder="Вставь Meshy API key" />
         <label class="check-row"><input id="rememberKey" type="checkbox" checked /> <span>Запомнить ключ на этом iPhone</span></label>
         <label>Качество фото</label>
         <select id="qualitySelect">
@@ -208,6 +287,12 @@ const state = {
   quality: 'balanced',
   apiBase: 'https://api.kiriengine.app/api',
   apiKey: '',
+  meshyKey: '',
+  aiFiles: [],
+  aiTaskId: null,
+  aiModelUrls: null,
+  aiThumbnailUrl: null,
+  aiPollAbort: false,
   stream: null,
   track: null,
   pass: 0,
@@ -264,11 +349,14 @@ function loadSettings(){
   state.quality=safeStoreGet('ps3d_quality')||'balanced';
   state.apiBase=safeStoreGet('ps3d_apiBase')||'https://api.kiriengine.app/api';
   const remembered=safeStoreGet('ps3d_apiKey');
+  const meshyRemembered=safeStoreGet('ps3d_meshyKey');
   if(remembered) state.apiKey=remembered;
+  if(meshyRemembered) state.meshyKey=meshyRemembered;
   $('#qualitySelect').value=state.quality;
   $('#apiBaseInput').value=state.apiBase;
   $('#apiKeyInput').value=state.apiKey;
-  $('#rememberKey').checked=remembered ? true : true;
+  $('#meshyKeyInput').value=state.meshyKey;
+  $('#rememberKey').checked=true;
   applyQuality();
 }
 function applyQuality(){
@@ -282,33 +370,43 @@ function setSettingsStatus(message,ok=true){
   el.style.color=ok?'var(--green)':'var(--danger)';
 }
 function saveSettings(){
-  const key=$('#apiKeyInput').value.trim();
-  if(!key){
-    setSettingsStatus('Вставь полный API‑ключ KIRI',false);
+  const kiriKey=$('#apiKeyInput').value.trim();
+  const meshyKey=$('#meshyKeyInput').value.trim();
+  if(!kiriKey && !meshyKey){
+    setSettingsStatus('Вставь хотя бы один API-ключ: KIRI или Meshy',false);
     return false;
   }
-  if(key.includes('*')){
+  if(kiriKey.includes('*') || meshyKey.includes('*')){
     setSettingsStatus('Нужен полный ключ, не скрытый вариант со звёздочками',false);
     return false;
   }
-  state.apiKey=key;
+  state.apiKey=kiriKey;
+  state.meshyKey=meshyKey;
   state.quality=$('#qualitySelect').value;
   state.apiBase=$('#apiBaseInput').value.trim().replace(/\/$/,'')||'https://api.kiriengine.app/api';
 
   const qOk=safeStoreSet('ps3d_quality',state.quality);
   const bOk=safeStoreSet('ps3d_apiBase',state.apiBase);
-  let kOk=true;
-  if($('#rememberKey').checked) kOk=safeStoreSet('ps3d_apiKey',key);
-  else safeStoreRemove('ps3d_apiKey');
+  let keysOk=true;
+  if($('#rememberKey').checked){
+    if(kiriKey) keysOk=safeStoreSet('ps3d_apiKey',kiriKey)&&keysOk; else safeStoreRemove('ps3d_apiKey');
+    if(meshyKey) keysOk=safeStoreSet('ps3d_meshyKey',meshyKey)&&keysOk; else safeStoreRemove('ps3d_meshyKey');
+  }else{
+    safeStoreRemove('ps3d_apiKey');
+    safeStoreRemove('ps3d_meshyKey');
+  }
 
   applyQuality();
-  if(!qOk||!bOk||!kOk){
+  if(!qOk||!bOk||!keysOk){
     setSettingsStatus('Ключ принят, но браузер запретил постоянное хранение. В этой вкладке он работает.',false);
   }else{
-    setSettingsStatus('✓ Ключ сохранён на этом iPhone',true);
+    const names=[kiriKey?'KIRI':null,meshyKey?'Meshy':null].filter(Boolean).join(' + ');
+    setSettingsStatus('✓ '+names+' ключ сохранён',true);
   }
-  $('#apiState').textContent='ключ сохранён';
-  $('#apiState').style.color='var(--green)';
+  if(kiriKey){
+    $('#apiState').textContent='KIRI ключ сохранён';
+    $('#apiState').style.color='var(--green)';
+  }
   return true;
 }
 function requireApiKey(){if(!state.apiKey){$('#settingsDialog').showModal();toast('Сначала введи KIRI API key');return false;}return true;}
@@ -333,7 +431,128 @@ async function testApi(){
   catch(e){$('#apiState').textContent='ошибка';$('#apiState').style.color='var(--danger)';toast(e.message);}
 }
 
-function setMode(mode){state.mode=mode;$$('.mode-card').forEach(x=>x.classList.toggle('selected',x.dataset.mode===mode));}
+function requireMeshyKey(){
+  if(!state.meshyKey){
+    setSettingsStatus('Для «Фото → 3D» нужен Meshy API key',false);
+    $('#settingsDialog').showModal();
+    return false;
+  }
+  return true;
+}
+
+function readFileAsDataURL(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('Не удалось прочитать фото'));r.readAsDataURL(file);});}
+function loadImageUrl(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('Формат фото не поддерживается'));im.src=url;});}
+async function compressPhoto(file,maxSide,quality){
+  const src=await readFileAsDataURL(file);
+  const img=await loadImageUrl(src);
+  const scale=Math.min(1,maxSide/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));
+  const w=Math.max(32,Math.round((img.naturalWidth||img.width)*scale));
+  const h=Math.max(32,Math.round((img.naturalHeight||img.height)*scale));
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const ctx=cv.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+  return cv.toDataURL('image/jpeg',quality);
+}
+function renderAiPhotos(){
+  const grid=$('#aiPhotoGrid');grid.innerHTML='';
+  const labels=['СПЕРЕДИ','2-Й РАКУРС','3-Й РАКУРС','4-Й РАКУРС'];
+  state.aiFiles.forEach((f,i)=>{
+    const d=document.createElement('div');d.className='shot';
+    const img=document.createElement('img');img.src=URL.createObjectURL(f);img.onload=()=>URL.revokeObjectURL(img.src);
+    const tag=document.createElement('span');tag.className='tag';tag.textContent=labels[i]||('ФОТО '+(i+1));
+    const rm=document.createElement('button');rm.className='remove';rm.textContent='×';rm.type='button';rm.onclick=()=>{state.aiFiles.splice(i,1);renderAiPhotos();};
+    d.append(img,tag,rm);grid.appendChild(d);
+  });
+  $('#aiGenerateBtn').disabled=state.aiFiles.length<1;
+  $('#aiPhotoHint').textContent=state.aiFiles.length<=1
+    ? '1 фото: задняя сторона и глубина будут восстановлены ИИ. Это не метрическая копия.'
+    : state.aiFiles.length<4
+      ? state.aiFiles.length+' фото: точность формы выше. Добавь ещё ракурс, если он есть.'
+      : '4 фото: максимальный multi-view режим. Первый кадр считается видом спереди.';
+}
+function openAiPhotoMode(){
+  if(!requireMeshyKey())return;
+  state.aiFiles=[];state.aiTaskId=null;state.aiModelUrls=null;state.aiThumbnailUrl=null;state.aiPollAbort=false;
+  renderAiPhotos();showView('aiPhotoView');
+}
+async function meshyCall(payload){
+  const r=await fetch('/api/meshy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  let j;try{j=await r.json();}catch{j={ok:false,error:'Некорректный ответ сервера'};}
+  if(!r.ok||!j.ok)throw new Error(j.error||j.data?.message||('HTTP '+r.status));
+  return j.data;
+}
+function setAiProgress(p,title,text){
+  p=Math.max(0,Math.min(100,Math.round(p||0)));
+  $('#aiProgressBar').style.width=p+'%';$('#aiProcessingPercent').textContent=p+'%';
+  if(title)$('#aiProcessingTitle').textContent=title;if(text)$('#aiProcessingText').textContent=text;
+}
+async function generateAi3d(){
+  if(!requireMeshyKey()||!state.aiFiles.length)return;
+  state.aiPollAbort=false;showView('aiProcessingView');setAiProgress(4,'Готовим фотографии','Сжимаем изображения без лишней потери деталей…');
+  try{
+    const multi=state.aiFiles.length>1;
+    const maxSide=multi?1150:1600,quality=multi?.80:.88;
+    const images=[];
+    for(let i=0;i<state.aiFiles.length;i++){
+      setAiProgress(5+Math.round((i/state.aiFiles.length)*18),'Готовим фотографии',`Фото ${i+1} из ${state.aiFiles.length}`);
+      images.push(await compressPhoto(state.aiFiles[i],maxSide,quality));
+    }
+    const total=images.reduce((s,x)=>s+x.length,0);
+    if(total>3_700_000)throw new Error('Фотографии слишком большие. Выбери менее крупные изображения.');
+    setAiProgress(25,'Запускаем AI-реконструкцию',multi?'Multi-view: объединяем ракурсы':'Восстанавливаем объём из одного фото');
+    const task=await meshyCall({action:'create',key:state.meshyKey,images});
+    state.aiTaskId=task.id;
+    if(!state.aiTaskId)throw new Error('Meshy не вернул ID задачи');
+    for(let n=0;n<100;n++){
+      if(state.aiPollAbort){showView('aiPhotoView');return;}
+      await sleep(n===0?2500:4000);
+      const t=await meshyCall({action:'status',key:state.meshyKey,taskId:state.aiTaskId});
+      const status=String(t.status||'').toUpperCase();
+      const p=30+Math.round((Number(t.progress)||0)*.65);
+      setAiProgress(Math.min(96,p),'Строим 3D-модель',status==='PENDING'?'Задача в очереди…':'ИИ восстанавливает форму и текстуры…');
+      if(status==='SUCCEEDED'){
+        state.aiModelUrls=t.output?.model_urls||{};
+        state.aiThumbnailUrl=t.output?.thumbnail_url||'';
+        showAiResult(t);return;
+      }
+      if(['FAILED','CANCELED','EXPIRED'].includes(status))throw new Error(t.task_error?.message||t.task_error||('Meshy: '+status));
+    }
+    throw new Error('Обработка заняла слишком долго. Попробуй проверить задачу позже.');
+  }catch(e){showView('aiPhotoView');toast('Фото → 3D: '+e.message);}
+}
+function showAiResult(task){
+  setAiProgress(100,'Готово','3D-модель создана');
+  const urls=state.aiModelUrls||{};
+  $('#aiResultInfo').textContent=state.aiFiles.length+' фото · '+(task.face_count?task.face_count.toLocaleString()+' граней':'AI 3D');
+  const th=$('#aiThumbnail');if(state.aiThumbnailUrl){th.src=state.aiThumbnailUrl;th.classList.remove('hidden')}else th.classList.add('hidden');
+  [['aiGlbLink','glb'],['aiStlLink','stl'],['aiObjLink','obj'],['aiUsdzLink','usdz']].forEach(([id,k])=>{const a=$('#'+id);if(urls[k]){a.href=urls[k];a.download='proskills3d.'+k;a.classList.remove('hidden')}else a.classList.add('hidden')});
+  $('#aiLoadStlBtn').disabled=!urls.stl;$('#aiStlCalibrator').classList.add('hidden');$('#aiDownloadScaledBtn').classList.add('hidden');
+  showView('aiResultView');
+}
+async function loadAiStl(){
+  const url=state.aiModelUrls?.stl;if(!url)return toast('STL не получен');
+  try{
+    $('#aiLoadStlBtn').textContent='ЗАГРУЖАЕМ STL…';$('#aiLoadStlBtn').disabled=true;
+    const r=await fetch('/api/meshy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'download',url})});
+    if(!r.ok)throw new Error('Не удалось получить STL');
+    const buf=await r.arrayBuffer();state.stlData=parseSTL(buf);const b=bounds(state.stlData);
+    $('#aiDimsText').textContent=`Модель: X ${b.size[0].toFixed(3)} · Y ${b.size[1].toFixed(3)} · Z ${b.size[2].toFixed(3)}`;
+    $('#aiStlCalibrator').classList.remove('hidden');
+  }catch(e){toast(e.message)}finally{$('#aiLoadStlBtn').textContent='ЗАГРУЗИТЬ STL В КАЛИБРАТОР';$('#aiLoadStlBtn').disabled=false;}
+}
+function scaleAiSTL(){
+  if(!state.stlData)return;
+  const axis={x:0,y:1,z:2}[$('#aiScaleAxis').value],real=parseFloat($('#aiRealSizeMm').value);
+  if(!(real>0))return toast('Введи реальный размер в мм');
+  const b=bounds(state.stlData);if(!(b.size[axis]>0))return toast('Размер по этой оси равен нулю');
+  const s=real/b.size[axis];let out=state.stlData.map(t=>t.map(v=>v.map(x=>x*s)));let bo=bounds(out);
+  const cx=(bo.mn[0]+bo.mx[0])/2,cy=(bo.mn[1]+bo.mx[1])/2,z0=bo.mn[2];
+  out=out.map(t=>t.map(v=>[v[0]-cx,v[1]-cy,v[2]-z0]));bo=bounds(out);
+  state.scaledStlBlob=makeBinarySTL(out,'ProSkills AI 3D print STL');
+  $('#aiDimsText').textContent=`Готово: ${bo.size[0].toFixed(2)} × ${bo.size[1].toFixed(2)} × ${bo.size[2].toFixed(2)} мм`;
+  $('#aiDownloadScaledBtn').classList.remove('hidden');toast('STL откалиброван в миллиметрах');
+}
+
+function setMode(mode){state.mode=mode;$('.mode-card').forEach(x=>x.classList.toggle('selected',x.dataset.mode===mode));}
 
 async function recoverSession(){
   const meta=await metaGet('scan');
@@ -343,6 +562,7 @@ async function recoverSession(){
 async function clearSession(){await idbClear('shots');await idbDelete('meta','scan');state.shots=[];state.pass=0;state.lastHash=null;}
 
 async function startNewScan(){
+  if(state.mode==='ai3d')return openAiPhotoMode();
   if(!requireApiKey())return;
   await clearSession();
   if(state.mode==='video') return startVideoCapture();
@@ -472,6 +692,12 @@ async function handleSTL(file){try{const buf=await file.arrayBuffer();state.stlD
 
 function bind(){
   $('#settingsBtn').onclick=()=>{setSettingsStatus('');$('#settingsDialog').showModal();};$('#saveSettingsBtn').onclick=e=>{e.preventDefault();if(saveSettings()){setTimeout(()=>{if($('#settingsDialog').open)$('#settingsDialog').close();toast('Настройки сохранены');},650);}};
+  $('#aiBackBtn').onclick=()=>showView('homeView');
+  $('#aiPhotoInput').onchange=e=>{state.aiFiles=[...e.target.files].slice(0,4);renderAiPhotos();e.target.value='';};
+  $('#aiGenerateBtn').onclick=generateAi3d;$('#aiCancelBtn').onclick=()=>{state.aiPollAbort=true;showView('aiPhotoView')};
+  $('#aiLoadStlBtn').onclick=loadAiStl;$('#aiScaleStlBtn').onclick=scaleAiSTL;
+  $('#aiDownloadScaledBtn').onclick=()=>{if(!state.scaledStlBlob)return;const u=URL.createObjectURL(state.scaledStlBlob);downloadUrl(u,'model_print_mm.stl');setTimeout(()=>URL.revokeObjectURL(u),4000)};
+  $('#aiNewBtn').onclick=openAiPhotoMode;
   $('#testApiBtn').onclick=testApi;$('#newScanBtn').onclick=startNewScan;$('#resumeBtn').onclick=resumeScan;$$('.mode-card').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
   $('#closeCaptureBtn').onclick=()=>{stopCamera();showView('homeView')};$('#manualShotBtn').onclick=()=>captureShot();$('#autoBtn').onclick=()=>{state.auto=!state.auto;$('#autoBtn').textContent='AUTO: '+(state.auto?'ВКЛ':'ВЫКЛ')};$('#nextPassBtn').onclick=nextPass;
   $('#backToCaptureBtn').onclick=async()=>openCamera();$('#addMoreBtn').onclick=async()=>{state.pass=Math.min(2,state.pass);await openCamera()};$('#uploadBtn').onclick=uploadScan;
